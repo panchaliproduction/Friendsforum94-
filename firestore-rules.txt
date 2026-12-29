@@ -1,0 +1,87 @@
+FIRESTORE RULES (Firebase Console > Firestore Database > Rules এ সম্পূর্ণ লেখাটি পেস্ট করে Publish করুন)
+=========================================================================================
+আগে ADMIN_EMAIL জায়গায় আপনার অ্যাডমিন ইমেইল বসান।
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'ADMIN_EMAIL';
+    }
+
+    // RSVP: নাম, ক্লাস, রোল, ছবি সবার জন্য দৃশ্যমান
+    match /rsvp/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(
+            ['name','className','roll','batch','guestType','photo','familyCount','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 100
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() > 0
+        && request.resource.data.familyCount is int
+        && request.resource.data.familyCount >= 0
+        && request.resource.data.familyCount <= 10;
+      allow update, delete: if isAdmin();
+    }
+
+    // ব্যক্তিগত তথ্য (মোবাইল, হোয়াটসঅ্যাপ, টি-শার্ট, পরিবার): শুধু অ্যাডমিন পড়বে
+    match /registrations/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(
+            ['name','mobile','whatsapp','className','roll','batch','tshirt','family','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 100
+        && request.resource.data.mobile.matches('01[3-9][0-9]{8}')
+        && request.resource.data.whatsapp.matches('01[3-9][0-9]{8}')
+        && request.resource.data.tshirt in ['S','M','L','XL','XXL']
+        && request.resource.data.family is list
+        && request.resource.data.family.size() <= 10;
+    }
+
+    // শুভেচ্ছা: সবাই পড়বে ও লিখবে, পরিবর্তন শুধু অ্যাডমিন
+    match /greetings/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(
+            ['name','role','message','photo','createdAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() < 1000;
+      allow update, delete: if isAdmin();
+    }
+
+    // শিক্ষক: সবাই দেখবে, লগইন ছাড়াই যোগ/বদলানো/মোছা যাবে (ফিল্ড যাচাই সহ)
+    match /teachers/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(
+            ['name','role','bio','photo','order','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 100
+        && request.resource.data.role is string
+        && request.resource.data.role.size() < 100
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() < 500
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() < 2000;
+      allow delete: if true;
+    }
+
+    // পূর্ববর্তী মিলনমেলার ভিডিও (YouTube): সবাই দেখবে, লগইন ছাড়াই যোগ/বদলানো/মোছা যাবে
+    match /reunion_videos/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(
+            ['title','year','videoId','createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() < 200
+        && request.resource.data.year is string
+        && request.resource.data.year.size() < 20
+        && request.resource.data.videoId.matches('[A-Za-z0-9_-]{11}');
+      allow delete: if true;
+    }
+
+    // অন্য সব কালেকশন: বন্ধ (কোনো অ্যাক্সেস নেই)
+  }
+}
